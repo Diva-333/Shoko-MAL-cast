@@ -48,6 +48,6 @@ Tags containing `-dev.` are published to the `Dev` channel; all other tags are p
 1. Open **Settings → Plugin Management → Repositories → Add Repository**.
 2. Paste the raw manifest URL:
    ```text
-   https://raw.githubusercontent.com/<your-user>/<your-repo>/master/manifest.json
+   https://raw.githubusercontent.com/Diva-333/Shoko-MAL-cast/master/manifest.json
    ```
 3. Sync the repository and install **MyAnimeList Metadata**.
