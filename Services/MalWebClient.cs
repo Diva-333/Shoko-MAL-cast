@@ -123,6 +123,15 @@ public sealed class MalWebClient(
 
     private async Task<HttpResponseMessage?> SendAsync(string relativePath, CancellationToken cancellationToken)
     {
+        if (rateLimiter.GetRemainingSuspension() is { } suspendedRemaining)
+        {
+            throw new MetadataProviderUnavailableException(
+                MalSources.Mal,
+                "MyAnimeList requests are temporarily suspended due to rate limiting.",
+                suspendedRemaining
+            );
+        }
+
         await rateLimiter.WaitAsync(cancellationToken).ConfigureAwait(false);
 
         var uri = new Uri(new Uri(BaseUrl), relativePath.TrimStart('/'));
@@ -140,10 +149,12 @@ public sealed class MalWebClient(
             var retryAfter = ParseRetryAfter(response) ?? TimeSpan.FromSeconds(60);
             var code = (int)response.StatusCode;
             response.Dispose();
+            var untilUtc = DateTime.UtcNow + retryAfter;
+            rateLimiter.NotifySuspended(untilUtc);
             suspensionReporter.Suspend(
                 SuspensionKind.RateLimited,
                 $"MyAnimeList returned HTTP {code}.",
-                DateTime.UtcNow + retryAfter,
+                untilUtc,
                 isLiftable: true
             );
             throw new MetadataProviderUnavailableException(
@@ -158,10 +169,12 @@ public sealed class MalWebClient(
             var retryAfter = TimeSpan.FromSeconds(60);
             var code = (int)response.StatusCode;
             response.Dispose();
+            var untilUtc = DateTime.UtcNow + retryAfter;
+            rateLimiter.NotifySuspended(untilUtc);
             suspensionReporter.Suspend(
                 SuspensionKind.ServerErrors,
                 $"MyAnimeList returned HTTP {code}.",
-                DateTime.UtcNow + retryAfter,
+                untilUtc,
                 isLiftable: true
             );
             throw new MetadataProviderUnavailableException(

@@ -5,7 +5,7 @@
     <OutputType>Library</OutputType>
     <AssemblyName>Shoko.Plugin.Mal</AssemblyName>
     <RootNamespace>Shoko.Plugin.Mal</RootNamespace>
-    <Version>1.0.1</Version>
+    <Version>1.0.2</Version>
     <LangVersion>latest</LangVersion>
     <Nullable>enable</Nullable>
     <ImplicitUsings>enable</ImplicitUsings>

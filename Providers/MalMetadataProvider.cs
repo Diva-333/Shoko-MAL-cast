@@ -97,8 +97,7 @@ public class MalMetadataProvider(
 
         var imageEntries = new List<(MetadataGuid Id, string? ResourceId)>();
         var posterResourceId = MalMappingHelpers.PickImageResourceId(anime.Images);
-        if (posterResourceId is not null)
-            imageEntries.Add((seriesID, posterResourceId));
+        imageEntries.Add((seriesID, posterResourceId ?? string.Empty));
 
         var defaultImages = posterResourceId is not null
             ? new Dictionary<ImageEntityType, string> { [ImageEntityType.Primary] = posterResourceId }
@@ -197,8 +196,7 @@ public class MalMetadataProvider(
 
             var roleType = MalMappingHelpers.MapCastRoleType(entry.Role);
             var charImage = MalMappingHelpers.PickImageResourceId(character.Images);
-            if (charImage is not null)
-                imageEntries.Add((characterGuid, charImage));
+            imageEntries.Add((characterGuid, charImage ?? string.Empty));
 
             var voiceActors = entry.VoiceActors
                 .Where(va => va.Person is { MalId: > 0 })
@@ -227,8 +225,7 @@ public class MalMetadataProvider(
                     creatorName = $"Creator {person.MalId}";
 
                 var vaImage = MalMappingHelpers.PickImageResourceId(person.Images);
-                if (vaImage is not null)
-                    imageEntries.Add((creatorGuid, vaImage));
+                imageEntries.Add((creatorGuid, vaImage ?? string.Empty));
 
                 castList.Add(new MetadataCastData
                 {
@@ -263,8 +260,7 @@ public class MalMetadataProvider(
                     creatorName = $"Creator {person.MalId}";
 
                 var personImage = MalMappingHelpers.PickImageResourceId(person.Images);
-                if (personImage is not null)
-                    staffImages.Add((creatorGuid, personImage));
+                staffImages.Add((creatorGuid, personImage ?? string.Empty));
 
                 foreach (var position in staff.Positions)
                 {
@@ -514,8 +510,10 @@ public class MalMetadataProvider(
     /// <inheritdoc />
     public async Task<IReadOnlyList<ImageCandidate>?> GetImages(MetadataGuid entityID, CancellationToken cancellationToken = default)
     {
-        if (imageUrlStore.TryGet(entityID, out var cached) && !string.IsNullOrWhiteSpace(cached))
-            return [new ImageCandidate { ResourceID = cached, ImageType = ImageEntityType.Primary }];
+        if (imageUrlStore.TryGet(entityID, out var cached))
+            return string.IsNullOrWhiteSpace(cached)
+                ? []
+                : [new ImageCandidate { ResourceID = cached, ImageType = ImageEntityType.Primary }];
 
         if (!entityID.TryGetNumericID<int>(out var malId) || malId <= 0)
             return [];
@@ -544,10 +542,10 @@ public class MalMetadataProvider(
             fetched = MalMappingHelpers.PickImageResourceId(person?.Images);
         }
 
+        imageUrlStore.Set(entityID, fetched ?? string.Empty);
         if (string.IsNullOrWhiteSpace(fetched))
             return [];
 
-        imageUrlStore.Set(entityID, fetched);
         return [new ImageCandidate { ResourceID = fetched, ImageType = ImageEntityType.Primary }];
     }
 

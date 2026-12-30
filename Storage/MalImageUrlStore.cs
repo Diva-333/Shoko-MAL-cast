@@ -30,14 +30,13 @@ public sealed class MalImageUrlStore
     public void Set(MetadataGuid id, string? resourceId)
     {
         ArgumentNullException.ThrowIfNull(id);
-        if (string.IsNullOrWhiteSpace(resourceId))
-            return;
+        var value = string.IsNullOrWhiteSpace(resourceId) ? string.Empty : resourceId;
 
         var key = id.ToString();
-        if (_entries.TryGetValue(key, out var existing) && string.Equals(existing, resourceId, StringComparison.Ordinal))
+        if (_entries.TryGetValue(key, out var existing) && string.Equals(existing, value, StringComparison.Ordinal))
             return;
 
-        _entries[key] = resourceId;
+        _entries[key] = value;
         SaveToDisk();
     }
 
@@ -47,14 +46,18 @@ public sealed class MalImageUrlStore
         var changed = false;
         foreach (var (id, resourceId) in entries)
         {
-            if (string.IsNullOrWhiteSpace(resourceId))
-                continue;
+            var value = string.IsNullOrWhiteSpace(resourceId) ? string.Empty : resourceId;
 
             var key = id.ToString();
-            if (_entries.TryGetValue(key, out var existing) && string.Equals(existing, resourceId, StringComparison.Ordinal))
-                continue;
+            if (_entries.TryGetValue(key, out var existing))
+            {
+                if (value.Length == 0 && existing.Length > 0)
+                    continue;
+                if (string.Equals(existing, value, StringComparison.Ordinal))
+                    continue;
+            }
 
-            _entries[key] = resourceId;
+            _entries[key] = value;
             changed = true;
         }
 
