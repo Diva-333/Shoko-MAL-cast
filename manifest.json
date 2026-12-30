@@ -23,6 +23,24 @@
   "is_meta": false,
   "releases": [
     {
+      "version": "1.0.2",
+      "tag": "v1.0.2",
+      "released_at": "2026-12-30T05:19:55.251135Z",
+      "channel": "Stable",
+      "is_meta": false,
+      "dependencies": [],
+      "archives": [
+        {
+          "runtime": "any",
+          "abstraction": "6.0.2",
+          "url": "https://github.com/Diva-333/Shoko-MAL-cast/releases/download/v1.0.2/Shoko.Plugin.Mal-v1.0.2-any.zip",
+          "checksum": "sha256:b4133100b6eadd3ad89b0240bf790e524e3868ba2040ad431f272cabffcf83f2",
+          "packed_size": 155617,
+          "unpacked_size": 557412
+        }
+      ]
+    },
+    {
       "version": "1.0.1",
       "tag": "v1.0.1",
       "released_at": "2026-12-30T03:37:57.1249469Z",
