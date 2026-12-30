@@ -1,0 +1,109 @@
+name: Release
+
+on:
+  push:
+    tags:
+      - 'v*'
+  workflow_dispatch:
+    inputs:
+      version:
+        description: 'Version to publish (e.g. 1.0.0 or 1.0.0-dev.1)'
+        required: true
+        default: '1.0.0'
+        type: string
+      channel:
+        description: 'Release channel'
+        required: true
+        default: 'Stable'
+        type: choice
+        options:
+          - Stable
+          - Dev
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          ref: ${{ github.event_name == 'workflow_dispatch' && 'master' || github.ref }}
+
+      - name: Setup .NET 10
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '10.0.x'
+
+      - name: Determine version, tag, and channel
+        id: meta
+        shell: bash
+        run: |
+          if [ "${{ github.event_name }}" = "workflow_dispatch" ]; then
+            VERSION="${{ inputs.version }}"
+            TAG="v${VERSION#v}"
+            CHANNEL="${{ inputs.channel }}"
+          else
+            TAG="${GITHUB_REF_NAME}"
+            VERSION="${TAG#v}"
+            if [[ "$VERSION" == *"-dev."* ]]; then
+              CHANNEL="Dev"
+            else
+              CHANNEL="Stable"
+            fi
+          fi
+          echo "VERSION=${VERSION}" >> "$GITHUB_ENV"
+          echo "TAG=${TAG}" >> "$GITHUB_ENV"
+          echo "CHANNEL=${CHANNEL}" >> "$GITHUB_ENV"
+          echo "Version=${VERSION}, Tag=${TAG}, Channel=${CHANNEL}"
+
+      - name: Install Shoko.BuildTools
+        shell: bash
+        run: |
+          dotnet tool install --global Shoko.BuildTools --version 0.10.0
+          echo "$HOME/.dotnet/tools" >> "$GITHUB_PATH"
+
+      - name: Ensure repository_url in manifest.json
+        shell: bash
+        env:
+          REPO_URL: "https://github.com/${{ github.repository }}"
+        run: |
+          jq --arg url "$REPO_URL" 'if .repository_url then . else . + {repository_url: $url} end' manifest.json > manifest.json.tmp
+          mv manifest.json.tmp manifest.json
+
+      - name: Build and pack plugin with shoko-build
+        shell: bash
+        run: |
+          shoko-build \
+            --manifest manifest.json \
+            --output "dist/Shoko.Plugin.Mal-${TAG}-{runtime}.zip" \
+            --url "https://github.com/${{ github.repository }}/releases/download/${TAG}/Shoko.Plugin.Mal-${TAG}-{runtime}.zip" \
+            --tag "${TAG}" \
+            --channel "${CHANNEL}" \
+            -- -c Release -p:Version="${VERSION}"
+
+      - name: Create GitHub Release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ env.TAG }}
+          name: ${{ env.TAG }}
+          prerelease: ${{ env.CHANNEL == 'Dev' }}
+          generate_release_notes: true
+          files: dist/*.zip
+
+      - name: Commit updated manifest.json to master
+        shell: bash
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          if ! git diff --quiet manifest.json; then
+            git add manifest.json
+            git commit -m "chore: update manifest for ${TAG} [skip ci]"
+            git push origin HEAD:master
+          else
+            echo "manifest.json unchanged."
+          fi

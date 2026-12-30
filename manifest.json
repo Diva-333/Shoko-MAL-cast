@@ -1,0 +1,17 @@
+{
+  "$schema": "https://raw.githubusercontent.com/ShokoAnime/ShokoServer/refs/heads/master/Shoko.BuildTools/manifest.schema.json",
+  "id": "8f3c6b2a-4d1e-49a7-9c5b-2e8a1f6d3b04",
+  "name": "MyAnimeList Metadata",
+  "overview": "Fetches MyAnimeList anime metadata, characters, voice actors, optional staff, portraits, and opening/ending themes via Jikan v4.",
+  "namespace": "mal",
+  "authors": "Diva",
+  "tags": [
+    "mal",
+    "myanimelist",
+    "metadata",
+    "cast",
+    "voice-actors",
+    "themes"
+  ],
+  "releases": []
+}

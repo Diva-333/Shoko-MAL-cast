@@ -1,0 +1,33 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <OutputType>Library</OutputType>
+    <AssemblyName>Shoko.Plugin.Mal</AssemblyName>
+    <RootNamespace>Shoko.Plugin.Mal</RootNamespace>
+    <Version>1.0.0</Version>
+    <LangVersion>latest</LangVersion>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <GenerateDocumentationFile>true</GenerateDocumentationFile>
+    <NoWarn>$(NoWarn);CS1591</NoWarn>
+  </PropertyGroup>
+
+  <PropertyGroup Label="Plugin">
+    <PluginID>8f3c6b2a-4d1e-49a7-9c5b-2e8a1f6d3b04</PluginID>
+    <PluginName>MyAnimeList Metadata</PluginName>
+    <PluginOverview>Fetches MyAnimeList anime metadata, characters, voice actors, optional staff, portraits, and opening/ending themes via Jikan v4.</PluginOverview>
+    <PluginNamespace>mal</PluginNamespace>
+    <PluginTags>mal,myanimelist,metadata,cast,voice-actors,themes</PluginTags>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <FrameworkReference Include="Microsoft.AspNetCore.App" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Shoko.Abstractions" Version="6.0.2-alpha.10" ExcludeAssets="runtime" />
+    <PackageReference Include="Shoko.BuildTools.Targets" Version="0.9.0" PrivateAssets="All" ExcludeAssets="runtime" />
+  </ItemGroup>
+
+</Project>
