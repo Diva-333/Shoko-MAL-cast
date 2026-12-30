@@ -5,7 +5,14 @@
   "overview": "Fetches MyAnimeList anime metadata, characters, voice actors, optional staff, portraits, and opening/ending themes via Jikan v4.",
   "namespace": "mal",
   "authors": "Diva",
+  "repository_url": "https://github.com/Diva-333/Shoko-MAL-cast",
   "tags": [
+    "metadata-provider",
+    "metadata-auto-linker",
+    "metadata-series-linker",
+    "metadata-series-provider",
+    "suspension-provider",
+    "service-registration",
     "mal",
     "myanimelist",
     "metadata",
@@ -13,5 +20,25 @@
     "voice-actors",
     "themes"
   ],
-  "releases": []
+  "is_meta": false,
+  "releases": [
+    {
+      "version": "1.0.0",
+      "tag": "v1.0.0",
+      "released_at": "2026-12-30T02:39:44.1722288Z",
+      "channel": "Stable",
+      "is_meta": false,
+      "dependencies": [],
+      "archives": [
+        {
+          "runtime": "any",
+          "abstraction": "6.0.2",
+          "url": "https://github.com/Diva-333/Shoko-MAL-cast/releases/download/v1.0.0/Shoko.Plugin.Mal-v1.0.0-any.zip",
+          "checksum": "sha256:03dc896b09d6fa727247ab456eb22ed6861747e992507c89822a44a6dbaa4621",
+          "packed_size": 70810,
+          "unpacked_size": 168324
+        }
+      ]
+    }
+  ]
 }
