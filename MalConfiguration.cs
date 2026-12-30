@@ -22,7 +22,7 @@ public class MalConfiguration : IMetadataProviderConfiguration
     public int MaxCharacters { get; set; } = 150;
 
     /// <summary>
-    /// Whether to fetch staff/crew credits from MAL (<c>/anime/{id}/staff</c>).
+    /// Whether to fetch staff/crew credits from MAL.
     /// </summary>
     [Display(
         Name = "Fetch Staff",
@@ -52,23 +52,23 @@ public class MalConfiguration : IMetadataProviderConfiguration
     public bool NormalizeCommaNames { get; set; } = true;
 
     /// <summary>
-    /// Base URL for the Jikan v4 API (or a self-hosted Jikan instance).
+    /// Optional self-hosted Jikan v4 base URL. Leave empty to fetch directly from <c>myanimelist.net</c>.
     /// </summary>
     [Display(
-        Name = "Jikan API Base URL",
-        Description = "Base URL for Jikan v4 or a self-hosted Jikan instance."
+        Name = "Custom Jikan API Base URL",
+        Description = "Optional self-hosted Jikan v4 base URL (e.g. http://localhost:8080/v4/). Leave empty to fetch directly from myanimelist.net."
     )]
-    [DefaultValue("https://api.jikan.moe/v4/")]
-    public string JikanApiBaseUrl { get; set; } = "https://api.jikan.moe/v4/";
+    [DefaultValue("")]
+    public string JikanApiBaseUrl { get; set; } = "";
 
     /// <summary>
-    /// Minimum delay in milliseconds between Jikan HTTP requests.
+    /// Minimum delay in milliseconds between outgoing HTTP requests.
     /// </summary>
     [Display(
         Name = "Minimum Request Interval (ms)",
-        Description = "Minimum delay in milliseconds between outgoing Jikan API requests to respect rate limits."
+        Description = "Minimum delay in milliseconds between outgoing requests to respect rate limits."
     )]
-    [DefaultValue(400)]
-    [Range(50, 5000)]
-    public int MinRequestIntervalMs { get; set; } = 400;
+    [DefaultValue(1200)]
+    [Range(100, 10000)]
+    public int MinRequestIntervalMs { get; set; } = 1200;
 }

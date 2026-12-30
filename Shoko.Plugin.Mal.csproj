@@ -5,7 +5,7 @@
     <OutputType>Library</OutputType>
     <AssemblyName>Shoko.Plugin.Mal</AssemblyName>
     <RootNamespace>Shoko.Plugin.Mal</RootNamespace>
-    <Version>1.0.0</Version>
+    <Version>1.0.1</Version>
     <LangVersion>latest</LangVersion>
     <Nullable>enable</Nullable>
     <ImplicitUsings>enable</ImplicitUsings>
@@ -16,7 +16,7 @@
   <PropertyGroup Label="Plugin">
     <PluginID>8f3c6b2a-4d1e-49a7-9c5b-2e8a1f6d3b04</PluginID>
     <PluginName>MyAnimeList Metadata</PluginName>
-    <PluginOverview>Fetches MyAnimeList anime metadata, characters, voice actors, optional staff, portraits, and opening/ending themes via Jikan v4.</PluginOverview>
+    <PluginOverview>Fetches MyAnimeList anime metadata, characters, voice actors, optional staff, portraits, and opening/ending themes directly from myanimelist.net (with optional custom Jikan v4 support).</PluginOverview>
     <PluginNamespace>mal</PluginNamespace>
     <PluginTags>mal,myanimelist,metadata,cast,voice-actors,themes</PluginTags>
   </PropertyGroup>

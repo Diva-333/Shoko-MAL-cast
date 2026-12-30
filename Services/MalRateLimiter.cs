@@ -16,7 +16,7 @@ public sealed class MalRateLimiter(ConfigurationProvider<MalConfiguration> confi
         await _gate.WaitAsync(cancellationToken).ConfigureAwait(false);
         try
         {
-            var intervalMs = Math.Clamp(configurationProvider.Load().MinRequestIntervalMs, 50, 5000);
+            var intervalMs = Math.Clamp(configurationProvider.Load().MinRequestIntervalMs, 100, 10000);
             var minInterval = TimeSpan.FromMilliseconds(intervalMs);
             var last = _lastRequestTimestamp;
             if (last != 0)

@@ -1,4 +1,5 @@
 using System.Globalization;
+using System.Text.RegularExpressions;
 using Shoko.Abstractions.Extensions;
 using Shoko.Abstractions.Metadata;
 using Shoko.Abstractions.Metadata.Enums;
@@ -9,11 +10,28 @@ namespace Shoko.Plugin.Mal.Services;
 /// <summary>
 /// Pure mapping and normalization helpers between Jikan v4 DTOs and Shoko abstractions.
 /// </summary>
-public static class MalMappingHelpers
+public static partial class MalMappingHelpers
 {
-    private const string HttpsCdnPrefix = "https://cdn.myanimelist.net/images/";
-    private const string HttpCdnPrefix = "http://cdn.myanimelist.net/images/";
+    private const string HttpsCdnPrefix = "https://cdn.myanimelist.net/";
+    private const string HttpCdnPrefix = "http://cdn.myanimelist.net/";
     private const int MaxResourceIdLength = 128;
+
+    [GeneratedRegex(@"^r/\d+x\d+/", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
+    private static partial Regex ResizePrefixRegex();
+
+    private static readonly string[] _malDateFormats =
+    [
+        "MMM d, yyyy",
+        "MMMM d, yyyy",
+        "MMM dd, yyyy",
+        "yyyy-MM-dd",
+    ];
+
+    private static readonly string[] _malMonthYearFormats =
+    [
+        "MMM yyyy",
+        "MMMM yyyy",
+    ];
 
     private static readonly Dictionary<string, string> _languageMap = new(StringComparer.OrdinalIgnoreCase)
     {
@@ -43,7 +61,8 @@ public static class MalMappingHelpers
 
     /// <summary>
     /// Extracts the relative resource ID under <c>https://cdn.myanimelist.net/images/</c>,
-    /// stripping query strings and rejecting placeholders or overlong values.
+    /// stripping any resize prefix (<c>/r/WxH/</c>) and query strings, and rejecting
+    /// placeholders or overlong values.
     /// </summary>
     public static string? ExtractImageResourceId(string? url)
     {
@@ -55,20 +74,27 @@ public static class MalMappingHelpers
             trimmed.Contains("/img/sp/icon/", StringComparison.OrdinalIgnoreCase))
             return null;
 
-        string? relative = null;
+        string? afterHost = null;
         if (trimmed.StartsWith(HttpsCdnPrefix, StringComparison.OrdinalIgnoreCase))
-            relative = trimmed[HttpsCdnPrefix.Length..];
+            afterHost = trimmed[HttpsCdnPrefix.Length..];
         else if (trimmed.StartsWith(HttpCdnPrefix, StringComparison.OrdinalIgnoreCase))
-            relative = trimmed[HttpCdnPrefix.Length..];
+            afterHost = trimmed[HttpCdnPrefix.Length..];
 
-        if (string.IsNullOrWhiteSpace(relative))
+        if (string.IsNullOrWhiteSpace(afterHost))
             return null;
 
-        var queryIndex = relative.IndexOfAny(['?', '#']);
+        var queryIndex = afterHost.IndexOfAny(['?', '#']);
         if (queryIndex >= 0)
-            relative = relative[..queryIndex];
+            afterHost = afterHost[..queryIndex];
 
-        relative = relative.Trim().TrimStart('/');
+        afterHost = afterHost.Trim().TrimStart('/');
+        afterHost = ResizePrefixRegex().Replace(afterHost, string.Empty);
+
+        const string imagesPrefix = "images/";
+        if (!afterHost.StartsWith(imagesPrefix, StringComparison.OrdinalIgnoreCase))
+            return null;
+
+        var relative = afterHost[imagesPrefix.Length..].TrimStart('/');
         if (relative.Length is 0 or > MaxResourceIdLength)
             return null;
 
@@ -219,6 +245,42 @@ public static class MalMappingHelpers
             "unknown" or null or "" => SourceMaterial.Unknown,
             _ => SourceMaterial.Other,
         };
+
+    /// <summary>
+    /// Parses a MAL "Aired:" string such as <c>"Apr 5, 2006 to Mar 28, 2007"</c>,
+    /// <c>"Apr 5, 2006 to ?"</c>, <c>"Apr 2006"</c>, or <c>"2006"</c>.
+    /// </summary>
+    public static (PartialDateOnly? From, PartialDateOnly? To) TryParseMalAiredRange(string? airedText)
+    {
+        if (string.IsNullOrWhiteSpace(airedText))
+            return (null, null);
+
+        var parts = airedText.Split(" to ", 2, StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries);
+        var from = parts.Length >= 1 ? TryParseMalDate(parts[0]) : null;
+        var to = parts.Length >= 2 ? TryParseMalDate(parts[1]) : null;
+        return (from, to);
+    }
+
+    private static PartialDateOnly? TryParseMalDate(string? text)
+    {
+        if (string.IsNullOrWhiteSpace(text))
+            return null;
+
+        var trimmed = text.Trim();
+        if (trimmed is "?" or "Not available" || trimmed.Contains('?'))
+            return null;
+
+        if (DateTime.TryParseExact(trimmed, _malDateFormats, CultureInfo.InvariantCulture, DateTimeStyles.None, out var full))
+            return new PartialDateOnly(full.Year, full.Month, full.Day);
+
+        if (DateTime.TryParseExact(trimmed, _malMonthYearFormats, CultureInfo.InvariantCulture, DateTimeStyles.None, out var monthYear))
+            return new PartialDateOnly(monthYear.Year, monthYear.Month);
+
+        if (trimmed.Length == 4 && int.TryParse(trimmed, NumberStyles.None, CultureInfo.InvariantCulture, out var year) && year is >= 1 and <= 9999)
+            return new PartialDateOnly(year);
+
+        return TryParsePartialDate(trimmed);
+    }
 
     /// <summary>
     /// Parses a Jikan date-parts object or ISO timestamp string into a <see cref="PartialDateOnly"/>.

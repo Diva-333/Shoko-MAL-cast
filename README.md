@@ -1,6 +1,6 @@
 # Shoko.Plugin.Mal
 
-A MyAnimeList metadata provider plugin for **Shoko Server v6**, backed by the [Jikan v4 API](https://jikan.moe/).
+A MyAnimeList metadata provider plugin for **Shoko Server v6**. Fetches directly from `https://myanimelist.net/` by default (no external service needed — the public Jikan API shut down in October 2026), with an optional setting to use a self-hosted [Jikan v4](https://jikan.moe/) instance instead.
 
 ## Features
 
@@ -23,8 +23,8 @@ In Shoko WebUI → **Settings → Metadata → MyAnimeList**:
 | `FetchStaff` | `false` | Fetch staff/crew credits from `/anime/{id}/staff`. |
 | `FetchThemes` | `true` | Store opening and ending theme strings. |
 | `NormalizeCommaNames` | `true` | Convert `"Last, First"` to `"First Last"`. |
-| `JikanApiBaseUrl` | `https://api.jikan.moe/v4/` | Jikan v4 or self-hosted Jikan base URL. |
-| `MinRequestIntervalMs` | `400` | Minimum delay between Jikan HTTP requests (ms). |
+| `JikanApiBaseUrl` | `""` | Optional self-hosted Jikan v4 base URL. Leave empty to fetch directly from `myanimelist.net`. |
+| `MinRequestIntervalMs` | `1200` | Minimum delay between outgoing HTTP requests (ms). |
 
 ## API Endpoints
 

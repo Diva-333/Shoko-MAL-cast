@@ -4,15 +4,15 @@ using Shoko.Plugin.Mal.Providers;
 namespace Shoko.Plugin.Mal;
 
 /// <summary>
-/// Tracks Jikan API suspension status and holds back <see cref="MalMetadataProvider"/> jobs.
+/// Tracks MyAnimeList suspension status and holds back <see cref="MalMetadataProvider"/> jobs.
 /// </summary>
 public sealed class MalSuspensionProvider : ISuspensionProvider
 {
     /// <inheritdoc />
-    public string Name => "MyAnimeList (Jikan)";
+    public string Name => "MyAnimeList";
 
     /// <inheritdoc />
-    public string? Description => "Suspends MyAnimeList metadata jobs when Jikan rate limits or returns server errors.";
+    public string? Description => "Suspends MyAnimeList metadata jobs when myanimelist.net or a custom Jikan server rate limits or returns server errors.";
 
     /// <inheritdoc />
     public IReadOnlyList<Type> HeldProviderTypes { get; } = [typeof(MalMetadataProvider)];

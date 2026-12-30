@@ -17,10 +17,12 @@ using Shoko.Plugin.Mal.Storage;
 namespace Shoko.Plugin.Mal.Providers;
 
 /// <summary>
-/// MyAnimeList metadata provider backed by Jikan v4.
+/// MyAnimeList metadata provider fetching directly from <c>myanimelist.net</c> by default,
+/// with optional support for a self-hosted Jikan v4 server.
 /// Fetches anime details, characters, voice actors, optional staff, portraits, and OP/ED themes.
 /// </summary>
 public class MalMetadataProvider(
+    MalWebClient malWebClient,
     JikanClient jikanClient,
     IMetadataSeriesStore seriesStore,
     IMetadataPeopleStore peopleStore,
@@ -40,6 +42,8 @@ public class MalMetadataProvider(
     private static readonly HashSet<MetadataEntityType> _defaultEnabledKinds = [MetadataEntityType.Series];
     private static readonly HashSet<MetadataEntityType> _linkableEntityTypes = [MetadataEntityType.Series];
 
+    private bool UseCustomJikan => !string.IsNullOrWhiteSpace(configurationProvider.Load().JikanApiBaseUrl);
+
     /// <inheritdoc />
     public string Name => "MyAnimeList";
 
@@ -47,7 +51,7 @@ public class MalMetadataProvider(
     public MetadataSource Source => MalSources.Mal;
 
     /// <inheritdoc />
-    public string? Description => "Fetches MyAnimeList anime metadata, characters, voice actors, optional staff, portraits, and themes via Jikan v4.";
+    public string? Description => "Fetches MyAnimeList anime metadata, characters, voice actors, optional staff, portraits, and themes directly from myanimelist.net (or an optional custom Jikan v4 URL).";
 
     /// <inheritdoc />
     public bool AutoLinkByDefault => true;
@@ -81,10 +85,13 @@ public class MalMetadataProvider(
         }
 
         var config = configurationProvider.Load();
-        var anime = await jikanClient.GetAnimeFullAsync(malId, cancellationToken).ConfigureAwait(false);
+        var useJikan = !string.IsNullOrWhiteSpace(config.JikanApiBaseUrl);
+        var anime = useJikan
+            ? await jikanClient.GetAnimeFullAsync(malId, cancellationToken).ConfigureAwait(false)
+            : await malWebClient.GetAnimeFullAsync(malId, cancellationToken).ConfigureAwait(false);
         if (anime is null)
         {
-            logger.LogWarning("MAL anime {MalId} was not found on Jikan.", malId);
+            logger.LogWarning("MAL anime {MalId} was not found.", malId);
             return;
         }
 
@@ -164,7 +171,19 @@ public class MalMetadataProvider(
             themeStore.Save(malId, openings, endings);
         }
 
-        var characterEntries = await jikanClient.GetAnimeCharactersAsync(malId, cancellationToken).ConfigureAwait(false);
+        IReadOnlyList<JikanAnimeCharacterEntry> characterEntries;
+        IReadOnlyList<JikanAnimeStaffEntry>? staffEntries = null;
+        if (useJikan)
+        {
+            characterEntries = await jikanClient.GetAnimeCharactersAsync(malId, cancellationToken).ConfigureAwait(false);
+        }
+        else
+        {
+            var (parsedChars, parsedStaff) = await malWebClient.GetCharactersAndStaffAsync(malId, cancellationToken).ConfigureAwait(false);
+            characterEntries = parsedChars;
+            staffEntries = parsedStaff;
+        }
+
         var selectedCharacters = MalMappingHelpers.SelectCharacters(characterEntries, config.MaxCharacters);
 
         var castList = new List<MetadataCastData>();
@@ -229,7 +248,7 @@ public class MalMetadataProvider(
 
         if (config.FetchStaff)
         {
-            var staffEntries = await jikanClient.GetAnimeStaffAsync(malId, cancellationToken).ConfigureAwait(false);
+            staffEntries ??= await jikanClient.GetAnimeStaffAsync(malId, cancellationToken).ConfigureAwait(false);
             var staffImages = new List<(MetadataGuid Id, string? ResourceId)>();
             var crewList = new List<MetadataCrewData>();
 
@@ -332,9 +351,9 @@ public class MalMetadataProvider(
         CancellationToken cancellationToken = default
     )
     {
-        var (items, total) = await jikanClient
-            .SearchAnimeAsync(options.Query, options.Page, options.PageSize, !options.IncludeRestricted, cancellationToken)
-            .ConfigureAwait(false);
+        var (items, total) = UseCustomJikan
+            ? await jikanClient.SearchAnimeAsync(options.Query, options.Page, options.PageSize, !options.IncludeRestricted, cancellationToken).ConfigureAwait(false)
+            : await malWebClient.SearchAnimeAsync(options.Query, options.PageSize, cancellationToken).ConfigureAwait(false);
 
         return (items.Select(ToSearchResult).ToList(), total);
     }
@@ -345,7 +364,9 @@ public class MalMetadataProvider(
         if (!seriesID.TryGetNumericID<int>(out var malId) || malId <= 0)
             return null;
 
-        var anime = await jikanClient.GetAnimeFullAsync(malId, cancellationToken).ConfigureAwait(false);
+        var anime = UseCustomJikan
+            ? await jikanClient.GetAnimeFullAsync(malId, cancellationToken).ConfigureAwait(false)
+            : await malWebClient.GetAnimeFullAsync(malId, cancellationToken).ConfigureAwait(false);
         return anime is null ? null : ToSearchResult(anime);
     }
 
@@ -367,10 +388,13 @@ public class MalMetadataProvider(
             return false;
 
         var config = configurationProvider.Load();
+        var useJikan = !string.IsNullOrWhiteSpace(config.JikanApiBaseUrl);
 
         if (entityID.EntityType == MetadataEntityType.Character)
         {
-            var character = await jikanClient.GetCharacterAsync(malId, cancellationToken).ConfigureAwait(false);
+            var character = useJikan
+                ? await jikanClient.GetCharacterAsync(malId, cancellationToken).ConfigureAwait(false)
+                : await malWebClient.GetCharacterAsync(malId, cancellationToken).ConfigureAwait(false);
             if (character is null)
                 return false;
 
@@ -418,7 +442,9 @@ public class MalMetadataProvider(
 
         if (entityID.EntityType == MetadataEntityType.Creator)
         {
-            var person = await jikanClient.GetPersonAsync(malId, cancellationToken).ConfigureAwait(false);
+            var person = useJikan
+                ? await jikanClient.GetPersonAsync(malId, cancellationToken).ConfigureAwait(false)
+                : await malWebClient.GetPersonAsync(malId, cancellationToken).ConfigureAwait(false);
             if (person is null)
                 return false;
 
@@ -495,12 +521,28 @@ public class MalMetadataProvider(
             return [];
 
         string? fetched = null;
+        var useJikan = UseCustomJikan;
         if (entityID.EntityType == MetadataEntityType.Series)
-            fetched = MalMappingHelpers.PickImageResourceId((await jikanClient.GetAnimeFullAsync(malId, cancellationToken).ConfigureAwait(false))?.Images);
+        {
+            var anime = useJikan
+                ? await jikanClient.GetAnimeFullAsync(malId, cancellationToken).ConfigureAwait(false)
+                : await malWebClient.GetAnimeFullAsync(malId, cancellationToken).ConfigureAwait(false);
+            fetched = MalMappingHelpers.PickImageResourceId(anime?.Images);
+        }
         else if (entityID.EntityType == MetadataEntityType.Character)
-            fetched = MalMappingHelpers.PickImageResourceId((await jikanClient.GetCharacterAsync(malId, cancellationToken).ConfigureAwait(false))?.Images);
+        {
+            var character = useJikan
+                ? await jikanClient.GetCharacterAsync(malId, cancellationToken).ConfigureAwait(false)
+                : await malWebClient.GetCharacterAsync(malId, cancellationToken).ConfigureAwait(false);
+            fetched = MalMappingHelpers.PickImageResourceId(character?.Images);
+        }
         else if (entityID.EntityType == MetadataEntityType.Creator)
-            fetched = MalMappingHelpers.PickImageResourceId((await jikanClient.GetPersonAsync(malId, cancellationToken).ConfigureAwait(false))?.Images);
+        {
+            var person = useJikan
+                ? await jikanClient.GetPersonAsync(malId, cancellationToken).ConfigureAwait(false)
+                : await malWebClient.GetPersonAsync(malId, cancellationToken).ConfigureAwait(false);
+            fetched = MalMappingHelpers.PickImageResourceId(person?.Images);
+        }
 
         if (string.IsNullOrWhiteSpace(fetched))
             return [];
